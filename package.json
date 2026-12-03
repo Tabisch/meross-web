@@ -1,0 +1,27 @@
+{
+  "name": "@meross/web",
+  "version": "2.0.2",
+  "private": true,
+  "type": "module",
+  "description": "Browser-based setup wizard for Meross devices (WiFi + local MQTT)",
+  "scripts": {
+    "dev": "tsx src/server.ts",
+    "start": "node dist/server.js",
+    "test": "tsx --test",
+    "build": "tsc",
+    "prebuild": "npm run build --workspace=@meross/lib"
+  },
+  "bin": {
+    "meross-web": "dist/server.js"
+  },
+  "author": "Rob Griffiths <rob@bytespider.dev>",
+  "license": "ISC",
+  "dependencies": {
+    "@meross/lib": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.16",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

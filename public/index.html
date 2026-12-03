@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meross Setup</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1c1f24; --muted: #5d6470;
+    --border: #d9dde3; --accent: #2563eb; --accent-text: #ffffff;
+    --ok: #15803d; --err: #b91c1c; --warn-bg: #fff7e6; --warn: #8a5a00;
+    --field: #ffffff; --hover: #eef2f7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121417; --card: #1b1e23; --text: #e8eaed; --muted: #9aa1ab;
+      --border: #30353d; --accent: #4f8cff; --accent-text: #0b0d10;
+      --ok: #4ade80; --err: #f87171; --warn-bg: #2a2314; --warn: #f5c56b;
+      --field: #14171b; --hover: #23272e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 24px; }
+  section {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; margin-bottom: 16px;
+  }
+  h2 { font-size: 1.1rem; margin: 0 0 4px; display: flex; gap: 10px; align-items: center; }
+  .num {
+    display: inline-grid; place-items: center; width: 26px; height: 26px;
+    border-radius: 50%; background: var(--accent); color: var(--accent-text);
+    font-size: .85rem; font-weight: 600; flex: none;
+  }
+  .hint { color: var(--muted); font-size: .9rem; margin: 0 0 14px; }
+  ol.hint { padding-left: 20px; }
+  label { display: block; font-weight: 600; font-size: .9rem; margin: 12px 0 4px; }
+  label small { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=password], input[type=number] {
+    width: 100%; padding: 10px 12px; font: inherit; color: var(--text);
+    background: var(--field); border: 1px solid var(--border); border-radius: 8px;
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .pw { position: relative; }
+  .pw input { padding-right: 64px; }
+  .pw button {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    padding: 4px 8px; font-size: .8rem; background: none; color: var(--accent); border: 0;
+  }
+  .row { display: flex; gap: 12px; }
+  .row > div { flex: 1; min-width: 0; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 8px; padding: 10px 16px;
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+  }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .6; cursor: progress; }
+  .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+  .status { font-size: .9rem; color: var(--muted); }
+  .status.err { color: var(--err); white-space: pre-line; }
+  .status.ok { color: var(--ok); }
+  .devicecard {
+    margin-top: 14px; padding: 12px; border-radius: 8px; background: var(--hover);
+    display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; font-size: .9rem;
+  }
+  .devicecard dt { color: var(--muted); }
+  .devicecard dd { margin: 0; word-break: break-all; }
+  .networks { list-style: none; margin: 12px 0 0; padding: 0; max-height: 260px; overflow: auto;
+    border: 1px solid var(--border); border-radius: 8px; }
+  .networks li { border-bottom: 1px solid var(--border); }
+  .networks li:last-child { border-bottom: 0; }
+  .networks button {
+    width: 100%; text-align: left; border: 0; border-radius: 0; display: flex;
+    justify-content: space-between; gap: 12px; padding: 10px 12px; background: none;
+  }
+  .networks button:hover, .networks button.sel { background: var(--hover); }
+  .networks .meta { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+  .bars { font-family: monospace; letter-spacing: -1px; color: var(--ok); }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--accent); font-size: .9rem; }
+  .check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+  .steps { list-style: none; padding: 0; margin: 12px 0; }
+  .steps li { padding: 4px 0; }
+  .steps .ok::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+  .steps .fail::before { content: "✗ "; color: var(--err); font-weight: 700; }
+  .creds { display: grid; grid-template-columns: max-content 1fr max-content; gap: 6px 10px; align-items: center; font-size: .9rem; }
+  .creds code { background: var(--hover); padding: 4px 8px; border-radius: 6px; word-break: break-all; }
+  .creds button { padding: 4px 10px; font-size: .8rem; }
+  .note { background: var(--warn-bg); color: var(--warn); padding: 10px 12px; border-radius: 8px; font-size: .9rem; margin-top: 12px; }
+  .hidden { display: none !important; }
+  @media (max-width: 480px) { .row { flex-direction: column; gap: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Meross device setup</h1>
+  <p class="lead">Connect a Meross device to your WiFi and your own MQTT server, without the Meross app.</p>
+
+  <!-- Step 1 -->
+  <section id="step-device">
+    <h2><span class="num">1</span> Connect to the device</h2>
+    <ol class="hint">
+      <li>Put the device in pairing mode (hold its button for about 5 seconds until the light flashes).</li>
+      <li>On this computer, join the device's own WiFi network (named like <b>Meross_SW_XXXX</b>).</li>
+      <li>Click <b>Find device</b>.</li>
+    </ol>
+    <label for="ip">Device address <small>(leave as is for a device in pairing mode)</small></label>
+    <input id="ip" type="text" value="10.10.10.1" autocomplete="off" spellcheck="false">
+    <div class="actions">
+      <button id="btn-find" class="primary" type="button">Find device</button>
+      <span id="device-status" class="status" role="status"></span>
+    </div>
+    <dl id="device-card" class="devicecard hidden"></dl>
+  </section>
+
+  <!-- Step 2 -->
+  <section id="step-wifi">
+    <h2><span class="num">2</span> WiFi network</h2>
+    <p class="hint">The network the device should join. It must be 2.4&nbsp;GHz.</p>
+    <div class="actions" style="margin-top:0">
+      <button id="btn-scan" type="button">Scan for networks</button>
+      <span id="wifi-status" class="status" role="status"></span>
+    </div>
+    <ul id="networks" class="networks hidden"></ul>
+    <label for="ssid">WiFi name (SSID)</label>
+    <input id="ssid" type="text" maxlength="32" autocomplete="off" spellcheck="false">
+    <label for="wifi-pass">WiFi password</label>
+    <div class="pw">
+      <input id="wifi-pass" type="password" maxlength="64" autocomplete="off">
+      <button type="button" data-toggle="wifi-pass">Show</button>
+    </div>
+  </section>
+
+  <!-- Step 3 -->
+  <section id="step-mqtt">
+    <h2><span class="num">3</span> MQTT server</h2>
+    <p class="hint">Where the device sends its data, e.g. your Home Assistant or Mosquitto server.</p>
+    <label for="mqtt-server">MQTT server <small>(address, optionally with :port, e.g. 192.168.1.10:8883)</small></label>
+    <input id="mqtt-server" type="text" placeholder="192.168.1.10:8883" autocomplete="off" spellcheck="false">
+    <div class="row">
+      <div>
+        <label for="mqtt-user">MQTT user <small>(number)</small></label>
+        <input id="mqtt-user" type="number" min="0" step="1" value="0" inputmode="numeric">
+      </div>
+      <div>
+        <label for="mqtt-pass">MQTT password</label>
+        <div class="pw">
+          <input id="mqtt-pass" type="password" placeholder="meross" autocomplete="off">
+          <button type="button" data-toggle="mqtt-pass">Show</button>
+        </div>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:8px">Meross devices turn the user and password into their own MQTT login.
+      After setup you'll see the exact username and password to add to your MQTT server.</p>
+    <details>
+      <summary>Advanced options</summary>
+      <label for="mqtt-backup">Backup MQTT server <small>(optional)</small></label>
+      <input id="mqtt-backup" type="text" autocomplete="off" spellcheck="false">
+      <label class="check"><input id="set-time" type="checkbox" checked> Set the device clock to this computer's time and time zone</label>
+    </details>
+  </section>
+
+  <!-- Step 4 -->
+  <section id="step-apply">
+    <h2><span class="num">4</span> Apply</h2>
+    <p class="hint">Sends the settings to the device. The device restarts and joins your WiFi afterwards.</p>
+    <div class="actions" style="margin-top:0">
+      <button id="btn-apply" class="primary" type="button">Set up device</button>
+      <span id="apply-status" class="status" role="status"></span>
+    </div>
+    <div id="result" class="hidden"></div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k) { try { return localStorage.getItem('meross-setup:' + k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem('meross-setup:' + k, v); } catch {} },
+  };
+
+  // Remember non-secret fields between visits (passwords are never stored).
+  const remembered = ['ip', 'ssid', 'mqtt-server', 'mqtt-user', 'mqtt-backup'];
+  for (const id of remembered) {
+    const v = store.get(id);
+    if (v !== null && v !== '') $(id).value = v;
+    $(id).addEventListener('change', () => store.set(id, $(id).value));
+  }
+
+  document.querySelectorAll('[data-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const input = $(btn.dataset.toggle);
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+    });
+  });
+
+  // Details picked from a scan (needed by some devices, filled automatically).
+  let selectedNetwork = null;
+  $('ssid').addEventListener('input', () => {
+    if (selectedNetwork && $('ssid').value !== selectedNetwork.ssid) {
+      selectedNetwork = null;
+      document.querySelectorAll('.networks button').forEach((b) => b.classList.remove('sel'));
+    }
+  });
+
+  function setStatus(el, text, kind = '') {
+    el.textContent = text;
+    el.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  function connection() {
+    const c = { ip: $('ip').value.trim() || '10.10.10.1' };
+    const user = $('mqtt-user').value.trim();
+    if (user !== '') c.userId = Number(user);
+    const key = $('mqtt-pass').value;
+    if (key) c.key = key;
+    return c;
+  }
+
+  async function api(path, body) {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    let data;
+    try { data = await res.json(); } catch { data = { error: 'Unexpected response from the setup server' }; }
+    if (!res.ok && !(data && data.steps)) throw new Error(data.error || ('Request failed (' + res.status + ')'));
+    return data;
+  }
+
+  async function busy(btn, fn) {
+    btn.disabled = true;
+    try { return await fn(); } finally { btn.disabled = false; }
+  }
+
+  function el(tag, text, cls) {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+
+  function showDevice(d) {
+    const card = $('device-card');
+    card.replaceChildren();
+    const rows = [
+      ['Model', d.model], ['MAC address', d.macAddress],
+      ['Firmware', d.firmwareVersion], ['Hardware', d.hardwareVersion],
+      ['Current MQTT', d.currentMqtt || 'not set'],
+    ];
+    for (const [k, v] of rows) { card.append(el('dt', k), el('dd', v || '–')); }
+    card.classList.remove('hidden');
+  }
+
+  $('btn-find').addEventListener('click', () => busy($('btn-find'), async () => {
+    const s = $('device-status');
+    setStatus(s, 'Looking for the device…');
+    $('device-card').classList.add('hidden');
+    try {
+      const d = await api('/api/device', connection());
+      setStatus(s, 'Device found', 'ok');
+      showDevice(d);
+    } catch (e) { setStatus(s, e.message, 'err'); }
+  }));
+
+  function bars(signal = 0) {
+    const n = signal > 75 ? 4 : signal > 50 ? 3 : signal > 25 ? 2 : 1;
+    return '▂▄▆█'.slice(0, n).padEnd(4, '·');
+  }
+
+  $('btn-scan').addEventListener('click', () => busy($('btn-scan'), async () => {
+    const s = $('wifi-status');
+    const list = $('networks');
+    setStatus(s, 'Asking the device for nearby networks (this can take ~10 s)…');
+    try {
+      const networks = await api('/api/wifi', connection());
+      list.replaceChildren();
+      for (const n of networks) {
+        const li = el('li');
+        const b = el('button');
+        b.type = 'button';
+        const name = el('span', n.ssid || '(hidden network)');
+        const meta = el('span', '', 'meta');
+        meta.append(el('span', bars(n.signal), 'bars'), document.createTextNode(' ch ' + (n.channel ?? '?')));
+        b.append(name, meta);
+        b.addEventListener('click', () => {
+          selectedNetwork = n;
+          $('ssid').value = n.ssid || '';
+          store.set('ssid', $('ssid').value);
+          list.querySelectorAll('button').forEach((x) => x.classList.remove('sel'));
+          b.classList.add('sel');
+          $('wifi-pass').focus();
+        });
+        li.append(b);
+        list.append(li);
+      }
+      list.classList.toggle('hidden', networks.length === 0);
+      setStatus(s, networks.length ? 'Pick your network:' : 'No networks found', networks.length ? '' : 'err');
+    } catch (e) { setStatus(s, e.message, 'err'); }
+  }));
+
+  function validate() {
+    const errors = [];
+    const ssid = $('ssid').value;
+    const pass = $('wifi-pass').value;
+    const server = $('mqtt-server').value.trim();
+    const user = $('mqtt-user').value.trim();
+    if (ssid && ssid.length > 32) errors.push('WiFi name must be at most 32 characters.');
+    if (pass && (pass.length < 8 || pass.length > 64)) errors.push('WiFi password must be 8–64 characters.');
+    if (ssid && !pass && !(selectedNetwork && selectedNetwork.encryption === 0))
+      errors.push('Enter the WiFi password (leave empty only for open networks; pick the network from a scan to confirm it is open).');
+    if (user !== '' && !/^\d+$/.test(user)) errors.push('MQTT user must be a whole number.');
+    if (!ssid && !server) errors.push('Enter WiFi details, an MQTT server, or both.');
+    return errors;
+  }
+
+  function copyRow(label, value) {
+    const btn = el('button', 'Copy');
+    btn.type = 'button';
+    btn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(value); btn.textContent = 'Copied'; }
+      catch { btn.textContent = 'Select & copy'; }
+      setTimeout(() => (btn.textContent = 'Copy'), 1500);
+    });
+    return [el('span', label), el('code', value), btn];
+  }
+
+  function showResult(r) {
+    const box = $('result');
+    box.replaceChildren();
+    const steps = el('ul', undefined, 'steps');
+    for (const st of r.steps || []) {
+      steps.append(el('li', st.step + (st.error ? ' — ' + st.error : ''), st.ok ? 'ok' : 'fail'));
+    }
+    box.append(steps);
+
+    if (r.brokerLogin) {
+      box.append(el('p', 'Add this login to your MQTT server so the device can connect:', 'hint'));
+      const creds = el('div', undefined, 'creds');
+      creds.append(...copyRow('Username', r.brokerLogin.username), ...copyRow('Password', r.brokerLogin.password));
+      if (r.topics) {
+        creds.append(...copyRow('Publishes to', r.topics.publish), ...copyRow('Subscribes to', r.topics.subscribe));
+      }
+      box.append(creds);
+    }
+    if (r.ok && r.rebooting) {
+      box.append(el('div', 'The device is restarting and will join "' + ($('ssid').value || 'your WiFi') +
+        '". Reconnect this computer to your normal WiFi now.', 'note'));
+    }
+    box.classList.remove('hidden');
+  }
+
+  $('btn-apply').addEventListener('click', () => busy($('btn-apply'), async () => {
+    const s = $('apply-status');
+    $('result').classList.add('hidden');
+    const errors = validate();
+    if (errors.length) { setStatus(s, errors.join('\n'), 'err'); return; }
+
+    const body = connection();
+    const ssid = $('ssid').value;
+    if (ssid) {
+      body.wifi = { ssid, password: $('wifi-pass').value || undefined };
+      if (selectedNetwork && selectedNetwork.ssid === ssid) {
+        const { bssid, channel, encryption, cipher } = selectedNetwork;
+        Object.assign(body.wifi, { bssid, channel, encryption, cipher });
+      }
+    }
+    body.mqtt = [$('mqtt-server').value.trim(), $('mqtt-backup').value.trim()].filter(Boolean);
+    body.setTime = $('set-time').checked;
+
+    setStatus(s, 'Sending settings to the device…');
+    try {
+      const r = await api('/api/setup', body);
+      setStatus(s, r.ok ? 'Done!' : (r.error || 'Setup failed'), r.ok ? 'ok' : 'err');
+      showResult(r);
+    } catch (e) { setStatus(s, e.message, 'err'); }
+  }));
+})();
+</script>
+</body>
+</html>
