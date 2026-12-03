@@ -92,6 +92,11 @@
   .creds code { background: var(--hover); padding: 4px 8px; border-radius: 6px; word-break: break-all; }
   .creds button { padding: 4px 10px; font-size: .8rem; }
   .note { background: var(--warn-bg); color: var(--warn); padding: 10px 12px; border-radius: 8px; font-size: .9rem; margin-top: 12px; }
+  .modes { display: flex; gap: 8px; margin: 4px 0 14px; flex-wrap: wrap; }
+  .modes label { margin: 0; font-weight: 400; display: flex; gap: 6px; align-items: center;
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  .modes label:has(input:checked) { border-color: var(--accent); background: var(--hover); }
+  .modes label:has(input:disabled) { opacity: .6; cursor: not-allowed; }
   .hidden { display: none !important; }
   @media (max-width: 480px) { .row { flex-direction: column; gap: 0; } }
 </style>
@@ -104,13 +109,25 @@
   <!-- Step 1 -->
   <section id="step-device">
     <h2><span class="num">1</span> Connect to the device</h2>
-    <ol class="hint">
+    <div class="modes" role="radiogroup" aria-label="How to connect">
+      <label><input type="radio" name="mode" value="ble"> Bluetooth</label>
+      <label><input type="radio" name="mode" value="wifi"> Device WiFi</label>
+    </div>
+    <ol class="hint" data-mode="wifi">
       <li>Put the device in pairing mode (hold its button for about 5 seconds until the light flashes).</li>
       <li>On this computer, join the device's own WiFi network (named like <b>Meross_SW_XXXX</b>).</li>
       <li>Click <b>Find device</b>.</li>
     </ol>
-    <label for="ip">Device address <small>(leave as is for a device in pairing mode)</small></label>
-    <input id="ip" type="text" value="10.10.10.1" autocomplete="off" spellcheck="false">
+    <ol class="hint hidden" data-mode="ble">
+      <li>Put the device in pairing mode (hold its button for about 5 seconds until the light alternates red and green).</li>
+      <li>Stay on your normal WiFi. Click <b>Connect via Bluetooth</b> and pick the device in the browser's list.</li>
+    </ol>
+    <p id="ble-unsupported" class="note hidden">This browser can't use Bluetooth. Open this page in Chrome or Edge
+      (on Windows, macOS, Linux or Android), or use <b>Device WiFi</b>. Older devices may only support Device WiFi.</p>
+    <div data-mode="wifi">
+      <label for="ip">Device address <small>(leave as is for a device in pairing mode)</small></label>
+      <input id="ip" type="text" value="10.10.10.1" autocomplete="off" spellcheck="false">
+    </div>
     <div class="actions">
       <button id="btn-find" class="primary" type="button">Find device</button>
       <span id="device-status" class="status" role="status"></span>
@@ -211,6 +228,121 @@
     }
   });
 
+  // ---- Connection mode: Bluetooth or the device's own WiFi hotspot ----
+  const bleSupported = !!navigator.bluetooth;
+  let mode = 'wifi';
+  let bleModule = null;
+  const loadBle = () => (bleModule ||= import('/ble.js'));
+
+  function setMode(m) {
+    mode = m;
+    store.set('mode', m);
+    document.querySelectorAll('[data-mode]').forEach((e) => e.classList.toggle('hidden', e.dataset.mode !== m));
+    document.querySelector('input[name=mode][value="' + m + '"]').checked = true;
+    $('btn-find').textContent = m === 'ble' ? 'Connect via Bluetooth' : 'Find device';
+    $('device-card').classList.add('hidden');
+    setStatus($('device-status'), '');
+  }
+  document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', () => setMode(r.value)));
+  if (!bleSupported) {
+    document.querySelector('input[name=mode][value=ble]').disabled = true;
+    $('ble-unsupported').classList.remove('hidden');
+  } else {
+    loadBle().catch(() => {});
+  }
+  setMode(bleSupported && store.get('mode') !== 'wifi' ? 'ble' : 'wifi');
+
+  // Bluetooth state: the open connection and the device's hardware details.
+  let ble = null;
+  let bleHardware = null;
+
+  function decodeSsid(b64) {
+    try { return new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))); }
+    catch { return b64; }
+  }
+
+  /** Ask the server to build + sign a message, send it over Bluetooth, return the reply. */
+  async function bleStep(step, extra = {}, opts = {}) {
+    if (!ble || !ble.connected) throw new Error('Not connected over Bluetooth. Click "Connect via Bluetooth" first.');
+    const built = await api('/api/ble/build', Object.assign(connection(), { step, hardware: bleHardware }, extra));
+    const reply = await ble.request(built.message, opts);
+    const method = reply && reply.header && reply.header.method;
+    if (reply && method !== 'GETACK' && method !== 'SETACK') {
+      const detail = reply.payload && reply.payload.error ? JSON.stringify(reply.payload.error) : method;
+      throw new Error('Device rejected the request (' + detail + ')');
+    }
+    return { built, reply };
+  }
+
+  async function bleFind() {
+    const { MerossBle } = await loadBle();
+    if (ble) ble.disconnect();
+    ble = null; bleHardware = null;
+    const dev = await MerossBle.pick();
+    ble = dev;
+    dev.onDisconnect = () => {
+      if (ble === dev) setStatus($('device-status'), 'Bluetooth disconnected');
+    };
+    setStatus($('device-status'), 'Connected to ' + dev.name + ', reading device details…');
+    const { reply } = await bleStep('info');
+    const sys = (reply.payload && reply.payload.all && reply.payload.all.system) || {};
+    const hw = sys.hardware || {};
+    const fw = sys.firmware || {};
+    bleHardware = { type: hw.type, uuid: hw.uuid, macAddress: hw.macAddress };
+    return {
+      model: [hw.type, hw.subType].filter(Boolean).join(' '),
+      uuid: hw.uuid, macAddress: hw.macAddress,
+      hardwareVersion: hw.version, firmwareVersion: fw.version,
+      currentMqtt: fw.server ? fw.server + ':' + fw.port : undefined,
+    };
+  }
+
+  async function bleScan() {
+    const { reply } = await bleStep('wifiList', {}, { timeout: 30000 });
+    const list = (reply.payload && reply.payload.wifiList) || [];
+    return list
+      .map((n) => Object.assign({}, n, { ssid: n.ssid ? decodeSsid(n.ssid) : undefined }))
+      .sort((a, b) => (b.signal || 0) - (a.signal || 0));
+  }
+
+  async function bleSetup(body) {
+    const steps = [];
+    const result = { ok: false, steps };
+    const track = async (name, fn) => {
+      try { const r = await fn(); steps.push({ step: name, ok: true }); return r; }
+      catch (e) { steps.push({ step: name, ok: false, error: e.message }); throw e; }
+    };
+    try {
+      if (!bleHardware) throw new Error('Connect to the device over Bluetooth first (step 1).');
+      if (body.setTime) {
+        await track('Set device time', () =>
+          bleStep('time', { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
+      }
+      if (body.mqtt.length) {
+        const { built } = await track('Configure MQTT server', () => bleStep('mqtt', { mqtt: body.mqtt }));
+        result.brokerLogin = built.brokerLogin;
+        result.topics = built.topics;
+      }
+      // WiFi goes last: the device drops Bluetooth as soon as it switches to WiFi,
+      // sometimes before it answers, so a lost connection here counts as success.
+      if (body.wifi) {
+        await track('Configure WiFi', async () => {
+          try {
+            await bleStep('wifi', { wifi: body.wifi }, { timeout: 8000 });
+          } catch (e) {
+            if (/did not answer|closed the Bluetooth|connection to the device was lost/.test(e.message)) return;
+            throw e;
+          }
+        });
+        result.rebooting = true;
+      }
+      result.ok = true;
+    } catch (e) {
+      result.error = e.message;
+    }
+    return result;
+  }
+
   function setStatus(el, text, kind = '') {
     el.textContent = text;
     el.className = 'status' + (kind ? ' ' + kind : '');
@@ -266,10 +398,14 @@
     setStatus(s, 'Looking for the device…');
     $('device-card').classList.add('hidden');
     try {
-      const d = await api('/api/device', connection());
-      setStatus(s, 'Device found', 'ok');
+      const d = mode === 'ble' ? await bleFind() : await api('/api/device', connection());
+      setStatus(s, mode === 'ble' ? 'Connected over Bluetooth' : 'Device found', 'ok');
       showDevice(d);
-    } catch (e) { setStatus(s, e.message, 'err'); }
+    } catch (e) {
+      // Closing the browser's device picker is not an error worth shouting about.
+      if (e && e.name === 'NotFoundError') setStatus(s, 'No device selected');
+      else setStatus(s, e.message, 'err');
+    }
   }));
 
   function bars(signal = 0) {
@@ -282,7 +418,7 @@
     const list = $('networks');
     setStatus(s, 'Asking the device for nearby networks (this can take ~10 s)…');
     try {
-      const networks = await api('/api/wifi', connection());
+      const networks = mode === 'ble' ? await bleScan() : await api('/api/wifi', connection());
       list.replaceChildren();
       for (const n of networks) {
         const li = el('li');
@@ -353,8 +489,9 @@
       box.append(creds);
     }
     if (r.ok && r.rebooting) {
-      box.append(el('div', 'The device is restarting and will join "' + ($('ssid').value || 'your WiFi') +
-        '". Reconnect this computer to your normal WiFi now.', 'note'));
+      box.append(el('div', 'The device is restarting and will join "' + ($('ssid').value || 'your WiFi') + '".' +
+        (mode === 'ble' ? ' Its Bluetooth connection closes now; that is expected.'
+                        : ' Reconnect this computer to your normal WiFi now.'), 'note'));
     }
     box.classList.remove('hidden');
   }
@@ -379,7 +516,7 @@
 
     setStatus(s, 'Sending settings to the device…');
     try {
-      const r = await api('/api/setup', body);
+      const r = mode === 'ble' ? await bleSetup(body) : await api('/api/setup', body);
       setStatus(s, r.ok ? 'Done!' : (r.error || 'Setup failed'), r.ok ? 'ok' : 'err');
       showResult(r);
     } catch (e) { setStatus(s, e.message, 'err'); }

@@ -26,6 +26,24 @@ Then open <http://localhost:8080> and follow the four steps on the page:
 3. Enter your MQTT server, e.g. `192.168.1.10:8883`. A server without a port uses `8883` (MQTT over TLS).
 4. Click **Set up device**. The device restarts and joins your WiFi.
 
+### Over Bluetooth (newer devices)
+
+Newer Meross devices (for example MSS110, MSS210, MSS305, MSS310, MSS425FC, MSS510X, MSS620,
+MSS630, MSS710, MSL120DA, MSL210, MRS100, EM06) can also be set up over Bluetooth. Your computer
+stays on its normal WiFi the whole time.
+
+1. Open the page in **Chrome or Edge** (Windows, macOS, Linux or Android). Safari, iOS and Firefox
+   have no Web Bluetooth; use *Device WiFi* there.
+2. In step 1 choose **Bluetooth**, put the device in pairing mode and click **Connect via Bluetooth**.
+3. Continue with steps 2–4 as above. The device drops the Bluetooth connection when it switches
+   to your WiFi; that is expected.
+
+The browser only moves bytes over Bluetooth (`public/ble.js`: GATT service `0xA00A`, write `0xB002`,
+notify `0xB003`, frames `55AA | length | JSON | CRC32 | AA55`). The messages themselves are built
+and signed by the server with the unchanged `@meross/lib` (`src/ble.ts`), so they are the same
+messages `meross setup` sends over HTTP. The protocol comes from community reverse engineering
+([MerossBLE](https://github.com/Fabi019/MerossBLE)); only some models are confirmed.
+
 Options: `--port <n>` (default `8080`) and `--host <addr>` (default `127.0.0.1`, so only this
 computer can open the page). Set `LOG_LEVEL=debug` to see the messages sent to the device.
 
