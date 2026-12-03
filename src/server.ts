@@ -20,18 +20,27 @@ import {
   type ConnectionOptions,
   type SetupRequest,
 } from './setup.js';
+import { buildBleMessage } from './ble.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const INDEX_HTML = join(here, '..', 'public', 'index.html');
+const PUBLIC_DIR = join(here, '..', 'public');
+const INDEX_HTML = join(PUBLIC_DIR, 'index.html');
+const BLE_JS = join(PUBLIC_DIR, 'ble.js');
 const MAX_BODY = 64 * 1024;
 
 type Handlers = {
   getDeviceInfo: typeof getDeviceInfo;
   scanWifi: typeof scanWifi;
   runSetup: typeof runSetup;
+  buildBleMessage?: typeof buildBleMessage;
 };
 
-const defaultHandlers: Handlers = { getDeviceInfo, scanWifi, runSetup };
+const defaultHandlers: Handlers = {
+  getDeviceInfo,
+  scanWifi,
+  runSetup,
+  buildBleMessage,
+};
 
 function sendJson(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, {
@@ -102,6 +111,16 @@ export function createApp(
         return;
       }
 
+      if (req.method === 'GET' && url.pathname === '/ble.js') {
+        const js = await readFile(BLE_JS);
+        res.writeHead(200, {
+          'Content-Type': 'text/javascript; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
+        res.end(js);
+        return;
+      }
+
       if (req.method !== 'POST' || !url.pathname.startsWith('/api/')) {
         sendJson(res, 404, { error: 'Not found' });
         return;
@@ -132,6 +151,22 @@ export function createApp(
           const result = await handlers.runSetup(request);
           if (result.error) result.error = friendlyError({ message: result.error });
           sendJson(res, result.ok ? 200 : 502, result);
+          return;
+        }
+        case '/api/ble/build': {
+          const build = handlers.buildBleMessage ?? buildBleMessage;
+          sendJson(
+            res,
+            200,
+            await build({
+              ...connectionFrom(body),
+              step: body.step,
+              hardware: body.hardware,
+              timezone: body.timezone ? String(body.timezone) : undefined,
+              wifi: body.wifi,
+              mqtt: Array.isArray(body.mqtt) ? body.mqtt.map(String) : [],
+            })
+          );
           return;
         }
         default:
@@ -171,7 +206,8 @@ if (isMain) {
     console.log(`Usage: meross-web [--port 8080] [--host 127.0.0.1]
 
 Starts a local web page for setting up Meross devices
-(WiFi name/password and MQTT server/user/password).`);
+(WiFi name/password and MQTT server/user/password), over the
+device's own WiFi or over Bluetooth (Chrome / Edge).`);
     process.exit(0);
   }
 
