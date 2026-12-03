@@ -68,7 +68,12 @@ export type SetupResult = {
   device?: DeviceSummary;
   steps: SetupStep[];
   /** Credentials the device will use when it logs in to the MQTT broker */
-  brokerLogin?: { username: string; password: string };
+  brokerLogin?: {
+    username: string;
+    password: string;
+    /** The key now stored on the device; Home Assistant / Meross LAN needs it */
+    deviceKey: string;
+  };
   topics?: { publish: string; subscribe: string };
   rebooting?: boolean;
   error?: string;
@@ -268,6 +273,7 @@ export async function runSetup(req: SetupRequest): Promise<SetupResult> {
       result.brokerLogin = {
         username: info.macAddress,
         password: computeDevicePassword(info.macAddress as any, key, userId),
+        deviceKey: key,
       };
       result.topics = {
         publish: `/appliance/${info.uuid}/publish`,

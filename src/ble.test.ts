@@ -169,6 +169,7 @@ test('mqtt step builds Appliance.Config.Key and returns the broker login', async
   assert.equal(r.message.payload.key.userId, '42');
   assert.equal(r.brokerLogin?.username, hardware.macAddress);
   assert.equal(r.brokerLogin?.password, `42_${md5(hardware.macAddress + 'k3y')}`);
+  assert.equal(r.brokerLogin?.deviceKey, 'k3y');
   assert.equal(r.topics?.publish, `/appliance/${hardware.uuid}/publish`);
 });
 

@@ -165,7 +165,7 @@
         <input id="mqtt-user" type="number" min="0" step="1" value="0" inputmode="numeric">
       </div>
       <div>
-        <label for="mqtt-pass">MQTT password</label>
+        <label for="mqtt-pass">MQTT password <small>(empty = "meross")</small></label>
         <div class="pw">
           <input id="mqtt-pass" type="password" placeholder="meross" autocomplete="off">
           <button type="button" data-toggle="mqtt-pass">Show</button>
@@ -173,7 +173,8 @@
       </div>
     </div>
     <p class="hint" style="margin-top:8px">Meross devices turn the user and password into their own MQTT login.
-      After setup you'll see the exact username and password to add to your MQTT server.</p>
+      The MQTT password is also the device key that Home Assistant (Meross LAN) asks for. If you leave it empty,
+      the key <b>meross</b> is used. After setup you'll see all of these with copy buttons.</p>
     <details>
       <summary>Advanced options</summary>
       <label for="mqtt-backup">Backup MQTT server <small>(optional)</small></label>
@@ -487,6 +488,12 @@
         creds.append(...copyRow('Publishes to', r.topics.publish), ...copyRow('Subscribes to', r.topics.subscribe));
       }
       box.append(creds);
+      if (r.brokerLogin.deviceKey !== undefined) {
+        box.append(el('p', 'In Home Assistant (Meross LAN), enter this as the device key:', 'hint'));
+        const keyRow = el('div', undefined, 'creds');
+        keyRow.append(...copyRow('Device key', r.brokerLogin.deviceKey));
+        box.append(keyRow);
+      }
     }
     if (r.ok && r.rebooting) {
       box.append(el('div', 'The device is restarting and will join "' + ($('ssid').value || 'your WiFi') + '".' +

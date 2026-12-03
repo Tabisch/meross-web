@@ -45,7 +45,12 @@ export type BleBuildRequest = SetupRequest & {
 export type BleBuildResult = {
   /** The {header, payload} message the browser should send over Bluetooth */
   message: Record<string, any>;
-  brokerLogin?: { username: string; password: string };
+  brokerLogin?: {
+    username: string;
+    password: string;
+    /** The key now stored on the device; Home Assistant / Meross LAN needs it */
+    deviceKey: string;
+  };
   topics?: { publish: string; subscribe: string };
 };
 
@@ -137,6 +142,7 @@ export async function buildBleMessage(
         brokerLogin: {
           username: macAddress,
           password: computeDevicePassword(macAddress as any, key, userId),
+          deviceKey: key,
         },
         topics: {
           publish: `/appliance/${uuid}/publish`,
