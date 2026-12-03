@@ -28,6 +28,10 @@ Then open <http://localhost:8080> and follow the four steps on the page:
 
 ### Over Bluetooth (newer devices)
 
+> [!WARNING]
+> **Bluetooth setup has only been tested with the MSS301-EU plug.** The models listed below are
+> expected to work based on community reverse engineering, but they are untested.
+
 Newer Meross devices (for example MSS110, MSS210, MSS305, MSS310, MSS425FC, MSS510X, MSS620,
 MSS630, MSS710, MSL120DA, MSL210, MRS100, EM06) can also be set up over Bluetooth. Your computer
 stays on its normal WiFi the whole time.
