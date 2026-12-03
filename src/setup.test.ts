@@ -119,6 +119,7 @@ test('runSetup sends MQTT then WiFi and returns broker login', async () => {
   );
   assert.equal(result.brokerLogin?.username, 'aa:bb:cc:dd:ee:ff');
   assert.match(result.brokerLogin!.password, /^42_[0-9a-f]{32}$/);
+  assert.equal(result.brokerLogin?.deviceKey, 'secret');
   assert.equal(result.rebooting, true);
 
   const key = received.find((m) => m.header.namespace === 'Appliance.Config.Key');
@@ -177,6 +178,8 @@ test('web server serves the page and the setup API', async () => {
     assert.equal(ok.status, 200, JSON.stringify(body));
     assert.equal(body.ok, true);
     assert.match(body.brokerLogin.password, /^0_/);
+    // Blank MQTT password means the device is given the default key
+    assert.equal(body.brokerLogin.deviceKey, 'meross');
     const key = received.findLast((m) => m.header.namespace === 'Appliance.Config.Key');
     assert.equal(key.payload.key.gateway.host, 'mqtt.local');
     assert.equal(key.payload.key.gateway.port, 1883);
