@@ -1,27 +1,41 @@
 {
-  "name": "@meross/web",
-  "version": "2.0.2",
-  "private": true,
+  "name": "meross-web",
+  "version": "1.0.0",
   "type": "module",
-  "description": "Browser-based setup wizard for Meross devices (WiFi + local MQTT)",
+  "description": "Browser-based setup page for Meross devices (WiFi + local MQTT), built on @meross/lib",
   "scripts": {
     "dev": "tsx src/server.ts",
     "start": "node dist/server.js",
     "test": "tsx --test",
     "build": "tsc",
-    "prebuild": "npm run build --workspace=@meross/lib"
+    "prestart": "npm run build",
+    "web": "npm run build --silent && node dist/server.js"
   },
   "bin": {
     "meross-web": "dist/server.js"
   },
-  "author": "Rob Griffiths <rob@bytespider.dev>",
+  "author": "Tabisch",
   "license": "ISC",
   "dependencies": {
-    "@meross/lib": "*"
+    "@meross/lib": "^2.0.2"
   },
   "devDependencies": {
     "@types/node": "^22.13.16",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tabisch/meross-web.git"
+  },
+  "keywords": [
+    "meross",
+    "mqtt",
+    "smarthome",
+    "setup",
+    "bluetooth"
+  ],
+  "engines": {
+    "node": ">=18"
   }
 }

@@ -1,22 +1,36 @@
-# Meross web setup
+# meross-web
 
-A small local web page for setting up Meross devices without the Meross app.
+A small local web page for setting up Meross devices without the Meross app, so they talk to
+your own MQTT broker (Mosquitto, Home Assistant, …) instead of the Meross cloud.
+
 It asks for the things you actually care about:
 
 - **WiFi name (SSID)** and **WiFi password** (with a "Scan for networks" button)
 - **MQTT server**, **MQTT user** and **MQTT password**
 
+> [!NOTE]
+> This is a separate tool built **on top of** [`@meross/lib`](https://www.npmjs.com/package/@meross/lib)
+> from [bytespider/meross](https://github.com/bytespider/meross), which it uses as a normal npm
+> dependency. It is not a fork or continuation of that project. For the `meross` command line tools
+> (`meross info`, `meross setup`), use the upstream project.
+
 Under the hood it calls the same `@meross/lib` functions as `meross setup`, in the same order
 (device info → key exchange → time → MQTT → WiFi).
 
+> [!WARNING]
+> **Bluetooth setup has only been tested with the MSS301-EU plug.** Other models may work, but
+> they are untested. If you try another device, please report whether it worked.
+
+## Requirements
+
+Node.js 18 or newer.
+
 ## Run it
 
-From the repository root:
-
 ```bash
-npm install
-npm run build
-node packages/web/dist/server.js
+./start-web.sh        # macOS / Linux
+start-web.cmd         # Windows
+npm install && npm start   # any platform
 ```
 
 Then open <http://localhost:8080> and follow the four steps on the page:
@@ -63,9 +77,20 @@ The page's *MQTT user* field is that user id and *MQTT password* is the key (it 
 messages, exactly like `meross setup -u <user> -k <key>`). After setup the page shows the exact
 broker username and password, with copy buttons, so you can add them to Mosquitto / Home Assistant.
 
+## Home Assistant (Meross LAN)
+
+After setup the page shows the MQTT login the device uses and its **device key**. Enter that key
+in Meross LAN. If you left the MQTT password empty, the key is `meross`.
+
 ## Development
 
 ```bash
-npm run dev --workspace=@meross/web   # run from source with tsx
-npm test --workspace=@meross/web      # tests use a fake device, no hardware needed
+npm run dev    # run from source with tsx
+npm test       # tests use a fake device, no hardware needed
 ```
+
+## Credits
+
+Device protocol, message signing and key exchange come from
+[`@meross/lib`](https://github.com/bytespider/meross) by Rob Griffiths (ISC). Bluetooth protocol
+details come from community reverse engineering ([MerossBLE](https://github.com/Fabi019/MerossBLE)).
